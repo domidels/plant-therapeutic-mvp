@@ -1,0 +1,33 @@
+[project]
+name = "plant-therapeutic-mvp"
+version = "0.1.0"
+description = "Evidence-based plant therapeutics search: PubMed + MeSH ingestion, plant entity extraction and LLM summaries."
+requires-python = ">=3.12"
+license = { text = "CC BY-NC-SA 4.0" }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "-ra --strict-markers"
+markers = ["data: data-quality checks on the seed datasets"]
+# Raised by starlette's TestClient itself, not by the app.
+filterwarnings = ["ignore:Using `httpx` with `starlette.testclient` is deprecated"]
+
+[tool.coverage.run]
+source = ["app"]
+branch = true
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 60
+skip_covered = true
+
+[tool.ruff]
+line-length = 140
+target-version = "py312"
+extend-exclude = ["venv", ".venv"]
+
+[tool.ruff.lint]
+# pycodestyle errors, pyflakes and bugbear (import sorting / pyupgrade left out to keep diffs small)
+select = ["E4", "E7", "E9", "F", "B"]
