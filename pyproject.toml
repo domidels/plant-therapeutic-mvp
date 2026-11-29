@@ -7,6 +7,7 @@ license = { text = "CC BY-NC-SA 4.0" }
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # tests import the `app` package from the repository root
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 addopts = "-ra --strict-markers"
