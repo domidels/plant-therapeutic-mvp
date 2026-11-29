@@ -5,3 +5,15 @@ __pycache__
 .git
 .gitignore
 *.log
+# Dev / CI only — not needed at runtime (pyproject.toml holds tool config only,
+# and must not be mistaken by Vercel for a dependency manifest)
+tests/
+scripts/
+.github/
+pyproject.toml
+requirements-dev.txt
+Makefile
+.pre-commit-config.yaml
+.coverage
+coverage.xml
+htmlcov/

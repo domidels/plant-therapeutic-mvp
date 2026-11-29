@@ -1,5 +1,12 @@
 # Plant Therapeutic MVP
 
+[![CI](https://github.com/domidels/plant-therapeutic-mvp/actions/workflows/ci.yml/badge.svg)](https://github.com/domidels/plant-therapeutic-mvp/actions/workflows/ci.yml)
+![Python 3.12](https://img.shields.io/badge/python-3.12-blue)
+[![Ruff](https://img.shields.io/badge/lint-ruff-261230)](https://docs.astral.sh/ruff/)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/license-CC%20BY--NC--SA%204.0-lightgrey)](LICENSE)
+
+Live at [plant-med.org](https://plant-med.org).
+
 A web application that helps users discover evidence-based, plant-derived therapeutic options for health conditions. It combines PubMed scientific literature search with LLM-powered summaries to make herbal medicine research accessible to everyone.
 
 ## Features
@@ -14,6 +21,28 @@ A web application that helps users discover evidence-based, plant-derived therap
 - **Bot protection** — Cloudflare Turnstile CAPTCHA
 - **IP-based rate limiting** — no account required; quotas enforced per hashed IP and globally
 - **Caching** — Turso edge database caches LLM results to reduce latency and costs
+
+## Data Pipeline
+
+Each search runs a small extract → transform → enrich → load pipeline. Results are cached so that repeated searches stay consistent and cheap.
+
+```mermaid
+flowchart LR
+    U[User condition] --> C[Correction<br/>LLM + Turso cache]
+    C --> S[Synonyms<br/>MeSH candidates → LLM pick]
+    S --> E[Extract<br/>PubMed esearch + efetch XML]
+    E --> T[Transform<br/>plant entity extraction<br/>290-plant dictionary,<br/>context rules]
+    T --> R[Rank<br/>evidence level + recency]
+    R --> F[Filter & color<br/>persisted plant verdicts]
+    F --> UI[Cards]
+    UI -- Explore --> L[LLM summary + per-plant verdict]
+    L -- load --> DB[(Turso<br/>article verdicts →<br/>aggregated plant verdict)]
+    DB --> F
+```
+
+- **Extract:** NCBI E-utilities with bounded exponential backoff and jitter, and one POSTed `efetch` per year range instead of paged GETs.
+- **Transform:** rule-based named-entity recognition. Latin binomials take priority, ambiguous aliases (`sage`, `tea`…) need botanical context, nested names are deduplicated, and plants mentioned only as a control arm or as an allergen are dropped.
+- **Load:** idempotent upserts. Per-article verdicts are the source of truth, and the per-plant verdict is recomputed from them on every write (negative > positive > no effect > irrelevant).
 
 ## Tech Stack
 
@@ -50,7 +79,7 @@ source venv/bin/activate       # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-`requirements-local.txt` adds optional local-only tooling (`fastembed`) on top of the runtime dependencies.
+For development (tests, lint, git hooks), use `make install` instead. It installs `requirements-dev.txt` and the pre-commit hooks.
 
 ### Running locally
 
@@ -166,7 +195,44 @@ app/
 │   └── index.html         # Single-page frontend
 ├── static/                # CSS and images
 └── main.py                # FastAPI app entry point
+tests/                     # pytest suite (offline: respx mocks + in-memory SQLite)
+scripts/
+└── check_plant_aliases.py # Duplicate-plant report for the seed dataset
+.github/                   # CI workflow, Dependabot, issue & PR templates
 ```
+
+## Testing & CI
+
+The test suite runs offline in about a second: every external API (PubMed, MeSH, MedlinePlus, LLM providers) is mocked with `respx`, and the Turso layer runs its real schema and SQL against in-memory SQLite.
+
+| Area | What is tested |
+|------|----------------|
+| Plant extraction | binomials, ambiguous aliases, nested names, control-arm / allergen / toxicity context |
+| PubMed & MeSH | query building, XML parsing with year fallbacks, retry policy, synonym candidate filtering |
+| Persistence | idempotent schema init, quota counters, verdict roll-up (article → plant) |
+| API | human-verification gate, signed cookies, per-IP and global quotas, `/api/recommendations` end-to-end |
+| LLM | provider config, fallback on 429/5xx (not on 4xx), quota alert, stream marker handling |
+| Data quality | `seed_plants.csv` schema, unique canonical names, clean aliases |
+
+```bash
+make test     # unit & integration tests
+make data     # data-quality checks + duplicate-plant report
+make cov      # coverage report (CI gate: 60%)
+make lint     # ruff
+make check    # everything CI runs
+```
+
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs on every push and pull request:
+
+1. **Lint:** ruff, with findings annotated inline on the PR.
+2. **Tests & data quality:** data checks, then the test suite with a coverage gate. The duplicate-plant report goes to the job summary, and JUnit and coverage reports are uploaded as artifacts.
+3. **Dependency audit:** `pip-audit` against known CVEs.
+
+Dependabot opens weekly grouped dependency updates. Pre-commit hooks run ruff and basic hygiene checks on commit, and the tests on push.
+
+## Contributing
+
+Work is tracked as GitHub issues, using the *User story* (with acceptance criteria) and *Bug report* templates. Changes go through pull requests that must pass CI. The PR template asks for tests and doc updates.
 
 ## License
 
