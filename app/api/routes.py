@@ -24,7 +24,7 @@ import re
 import time
 import traceback
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
@@ -141,10 +141,10 @@ async def verify_human(req: VerifyReq, request: Request):
             )
             r.raise_for_status()
             js = r.json()
-    except httpx.HTTPError:
-        raise HTTPException(status_code=502, detail="Turnstile upstream error")
-    except Exception:
-        raise HTTPException(status_code=502, detail="Turnstile verify error")
+    except httpx.HTTPError as e:
+        raise HTTPException(status_code=502, detail="Turnstile upstream error") from e
+    except Exception as e:
+        raise HTTPException(status_code=502, detail="Turnstile verify error") from e
 
     if not js.get("success"):
         raise HTTPException(status_code=403, detail="Turnstile failed")
@@ -348,7 +348,7 @@ _llm_quota_alerted: Dict[str, str] = {}  # provider name -> "YYYY-MM-DD" of last
 
 async def _send_llm_quota_alert(provider: _LLMProvider, status_code: int) -> None:
     """Send a one-time-per-day email alert when an LLM provider's free quota is exhausted."""
-    today = datetime.utcnow().strftime("%Y-%m-%d")
+    today = datetime.now(UTC).strftime("%Y-%m-%d")
     if _llm_quota_alerted.get(provider.name) == today:
         return  # already sent today for this provider
     if not RESEND_API_KEY or not ALERT_EMAIL:
@@ -1048,7 +1048,7 @@ async def recommendations(
     if not condition:
         raise HTTPException(status_code=400, detail="Empty condition")
 
-    now_year = datetime.utcnow().year
+    now_year = datetime.now(UTC).year
     to_year = to_year or now_year
     from_year = from_year or 2024
 

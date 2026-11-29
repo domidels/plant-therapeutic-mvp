@@ -431,7 +431,7 @@ async def insert_user_search(user_id: str, condition: str) -> None:
 
 def _utc_day_str() -> str:
     """Return today's date in ``YYYY-MM-DD`` UTC format for quota bucketing."""
-    return datetime.datetime.utcnow().strftime("%Y-%m-%d")
+    return datetime.datetime.now(datetime.UTC).strftime("%Y-%m-%d")
 
 
 # ---------------------------

@@ -164,7 +164,7 @@ async def efetch(client: httpx.AsyncClient, pmids: List[str]) -> List[Dict]:
 
     for art in root.xpath(".//PubmedArticle"):
 
-        def txt(xpath):
+        def txt(xpath, art=art):
             node = art.xpath(xpath)
             return node[0].text.strip() if node and node[0].text else ""
 

@@ -34,6 +34,8 @@ pip-log.txt
 .coverage
 .coverage.*
 htmlcov/
+coverage.xml
+junit.xml
 .tox/
 .nox/
 
@@ -89,7 +91,8 @@ datasets/
 checkpoints/
 outputs/
 artifacts/
-public/  # si tu génères des assets à la volée
+# si tu génères des assets à la volée
+public/
 
 # Garde la seed de plantes suivie si elle est dans le repo
 !app/data/
